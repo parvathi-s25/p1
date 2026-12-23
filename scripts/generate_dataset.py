@@ -6,8 +6,9 @@ Output: data/synthetic_ai_systems.csv
 How the data is built
 ---------------------
 1. Each system gets a hidden "riskiness" level r in [0, 1]. Real systems tend to be risky (or safe)
-   on several dimensions at once, so every input is drawn around r (or around 1 - r for the two
-   protective inputs, human oversight and transparency) with independent Gaussian spread.
+   on several dimensions at once, so every input is drawn around r (or around 1 - r for the protective
+   inputs: human oversight, transparency, documentation completeness, logging and traceability,
+   robustness and security, impact assessment coverage) with independent Gaussian spread.
 2. The domain shifts some inputs: Healthcare and Finance handle more sensitive data, Healthcare and
    Autonomous systems have a larger safety impact, Autonomous systems are more autonomous and adaptive,
    Finance systems have more bias exposure.
@@ -26,20 +27,24 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from riskapp.ml.features import DOMAINS, NUMERIC_NAMES, TIER_LABELS, score_to_tier  # noqa: E402
+from riskapp.ml.features import DOMAINS, NUMERIC_NAMES, PROTECTIVE, TIER_LABELS, score_to_tier  # noqa: E402
 
-# Weights of each input in the risk score (they sum to 1.0). Oversight and transparency are protective,
-# so the score uses (100 - value) for them.
+# Weights of each input in the risk score (they sum to 1.0). Protective inputs (human oversight,
+# transparency and the four compliance controls) enter the score as (100 - value).
 SCORE_WEIGHTS = {
-    "autonomy": 0.20,
-    "human_oversight": 0.18,   # applied to (100 - oversight)
-    "data_sensitivity": 0.10,
-    "transparency": 0.10,      # applied to (100 - transparency)
-    "temporal_adaptivity": 0.08,
-    "bias_exposure": 0.14,
-    "safety_impact": 0.20,
+    "autonomy": 0.15,
+    "human_oversight": 0.14,              # protective
+    "data_sensitivity": 0.08,
+    "transparency": 0.07,                 # protective
+    "temporal_adaptivity": 0.06,
+    "bias_exposure": 0.11,
+    "safety_impact": 0.15,
+    "documentation_completeness": 0.05,   # protective
+    "logging_traceability": 0.05,         # protective
+    "robustness_security": 0.08,          # protective
+    "impact_assessment_coverage": 0.06,   # protective
 }
-PROTECTIVE = {"human_oversight", "transparency"}
+assert abs(sum(SCORE_WEIGHTS.values()) - 1.0) < 1e-9
 
 DOMAIN_INPUT_SHIFT = {
     "Healthcare": {"data_sensitivity": 15, "safety_impact": 10},

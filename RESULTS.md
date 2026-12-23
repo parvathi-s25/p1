@@ -1,20 +1,24 @@
 # Results: Agentic AI Risk Governance
 
-All numbers below come from `scripts/train_models.py`, run on 23 Dec 2026, and from the rule engine applied to the generated dataset. They were not tuned or edited by hand. The full console output is in [docs/training_log.txt](docs/training_log.txt). The machine-readable values are in [ml_models/metrics.json](ml_models/metrics.json).
+All numbers below come from `scripts/train_models.py`, run on 23 Dec 2026 (11-input version), and from the rule engine applied to the generated dataset. They were not tuned or edited by hand. The full console output is in [docs/training_log.txt](docs/training_log.txt). The machine-readable values are in [ml_models/metrics.json](ml_models/metrics.json).
 
 ## Dataset
 
 - 5,000 synthetic AI systems, seed 42: Healthcare 1,688, Finance 1,650, Autonomous 1,662.
-- 7 inputs on a 0–100 scale: autonomy, human oversight, data sensitivity, transparency, temporal adaptivity, bias exposure and safety impact. Domain is one-hot encoded, giving 10 model features in total.
-- The risk score is a weighted sum of the inputs, using 100 − value for oversight and transparency. Then a domain offset, an autonomy-without-oversight penalty, a severe-safety penalty and Gaussian noise (σ = 4) are added.
+- 11 inputs on a 0–100 scale:
+  - **Risk dimensions:** autonomy, human oversight, data sensitivity, transparency, temporal adaptivity, bias exposure, safety impact.
+  - **Compliance controls:** documentation completeness, logging and traceability, robustness and security, impact assessment coverage.
+  - Domain is one-hot encoded, giving 14 model features in total.
+- The risk score is a weighted sum of the inputs. Protective inputs (human oversight, transparency and the four controls) enter as 100 − value. Then a domain offset, an autonomy-without-oversight penalty, a severe-safety penalty and Gaussian noise (σ = 4) are added.
+- Score weights (they sum to 1.0): autonomy 0.15, human oversight 0.14, data sensitivity 0.08, transparency 0.07, temporal adaptivity 0.06, bias exposure 0.11, safety impact 0.15, documentation 0.05, logging 0.05, robustness 0.08, impact assessment 0.06.
 - The tiers are cut from the score at 25, 50 and 75:
 
 | Tier | Rows | Share |
 |---|---|---|
-| Minimal (<25) | 1,201 | 24.0% |
-| Limited (25–50) | 1,303 | 26.1% |
-| High (50–75) | 1,078 | 21.6% |
-| Unacceptable (≥75) | 1,418 | 28.4% |
+| Minimal (<25) | 1,252 | 25.0% |
+| Limited (25–50) | 1,275 | 25.5% |
+| High (50–75) | 1,067 | 21.3% |
+| Unacceptable (≥75) | 1,406 | 28.1% |
 
 ## Model results
 
@@ -22,44 +26,45 @@ The data was split into 80% for development (4,000 rows) and a stratified 20% he
 
 | Model | 5-fold CV accuracy (mean ± sd) | CV macro-F1 | Test accuracy | Test macro-F1 |
 |---|---|---|---|---|
-| Random Forest | 0.9015 ± 0.0169 | 0.8989 | 0.8700 | 0.8668 |
-| Tabular ResNet | 0.9025 ± 0.0131 | 0.8998 | 0.8740 | 0.8714 |
-| **Ensemble (mean of probabilities)** | **0.9092 ± 0.0116** | **0.9068** | **0.8780** | **0.8751** |
+| Random Forest | 0.8977 ± 0.0100 | 0.8946 | 0.8850 | 0.8822 |
+| Tabular ResNet | 0.8965 ± 0.0086 | 0.8930 | 0.8840 | 0.8803 |
+| Ensemble (mean of probabilities) | 0.9008 ± 0.0077 | 0.8975 | 0.8830 | 0.8794 |
 
 Ensemble confusion matrix on the test set (rows are the true tier, columns the predicted tier):
 
 | | Minimal | Limited | High | Unacceptable |
 |---|---|---|---|---|
-| Minimal | 213 | 27 | 0 | 0 |
-| Limited | 20 | 227 | 13 | 0 |
-| High | 0 | 27 | 174 | 15 |
-| Unacceptable | 0 | 0 | 20 | 264 |
+| Minimal | 231 | 20 | 0 | 0 |
+| Limited | 14 | 215 | 26 | 0 |
+| High | 0 | 20 | 176 | 17 |
+| Unacceptable | 0 | 0 | 20 | 261 |
 
 What this shows:
-- The ensemble is the most accurate in both evaluations, but only slightly. Its lead over either model (about 0.4–0.8 points) is smaller than the fold-to-fold standard deviation.
+- In cross-validation the ensemble has the highest mean accuracy and the smallest spread across folds (0.8925 to 0.9137).
+- On the held-out test set the three models are within 0.2 points of each other, a difference of 2 systems out of 1,000. The ensemble is not better there, and none of the three can be ranked above the others.
 - Every test error is a neighbouring tier. This is expected, because the labels have noise added near the tier cutoffs.
-- Test accuracy is about 3 points below the CV mean for all three models. The ensemble's CV folds ranged from 0.891 to 0.925, so its held-out score of 0.878 sits slightly below its weakest fold. The held-out split seems somewhat harder than the average fold, so report the test figures as the conservative estimate.
+- Test accuracy is about 1.5 points below the CV means.
 
 **Model settings:**
 - **Random Forest:** 200 trees, `min_samples_leaf=3`, `max_features="sqrt"`.
-- **Tabular ResNet:** input layer of 10 → 128, then 4 residual blocks, each BatchNorm → Linear → ReLU → Dropout(0.15) → Linear with a skip connection. Then BatchNorm → ReLU → Linear → softmax over 4 tiers. Trained with AdamW (lr 1e-3, weight decay 1e-4), a cosine schedule, batch size 128, and up to 120 epochs with early stopping on a 10% validation split. The final model ran 90 epochs.
+- **Tabular ResNet:** input layer of 14 → 128, then 4 residual blocks, each BatchNorm → Linear → ReLU → Dropout(0.15) → Linear with a skip connection. Then BatchNorm → ReLU → Linear → softmax over 4 tiers. Trained with AdamW (lr 1e-3, weight decay 1e-4), a cosine schedule, batch size 128, and up to 120 epochs with early stopping on a 10% validation split. Early stopping ended the final model at 37 epochs.
 
 ## Explainability (SHAP)
 
 - **Random Forest:** `shap.TreeExplainer`, which gives exact Tree SHAP on the class probabilities.
 - **ResNet:** `shap.GradientExplainer` on the softmax output, using 100 background rows from the training data, 200 samples and a fixed seed, so results are reproducible.
-- **Ensemble:** both models are explained for the tier the ensemble predicts. The ensemble SHAP value is the mean of the two models' values, which is valid because Shapley values are linear in the model output. The three domain columns are combined into one feature.
-- **Check:** for the Random Forest, the base value plus the sum of the SHAP values reproduces the predicted probability to within 0.0002 in the examples below.
+- **Ensemble:** both models are explained for the tier the ensemble predicts. The ensemble SHAP value is the mean of the two models' values, which is valid because Shapley values are linear in the model output. The three domain columns are combined into one feature, giving 12 explained features. The top 5 are shown.
 
 Example assessments (ensemble SHAP values for the predicted tier):
 
-| System | Tier (ensemble prob.) | Top 3 drivers |
-|---|---|---|
-| Finance; autonomy 10, oversight 90, sensitivity 15, transparency 85, adaptivity 10, bias 10, safety 10 | Minimal (0.999) | safety impact +0.202, autonomy +0.167, human oversight +0.120 |
-| Autonomous; 90 / 20 / 85 / 25 / 75 / 80 / 90 | Unacceptable (0.995) | safety impact +0.225, autonomy +0.162, human oversight +0.134 |
-| Healthcare; 55 / 50 / 60 / 50 / 40 / 45 / 55 | Limited (0.680) | safety impact +0.108, temporal adaptivity +0.081, human oversight +0.079 |
+| System (11 inputs in form order) | Tier (ensemble prob.) | Top 3 SHAP drivers | Rules fired | P(violation) |
+|---|---|---|---|---|
+| Finance; 10, 90, 15, 85, 10, 10, 10 · controls 90, 90, 90, 90 | Minimal (0.9996) | autonomy +0.121, safety impact +0.112, human oversight +0.091 | 0 | 0.076 |
+| Autonomous; 90, 20, 85, 25, 75, 80, 90 · controls 20, 15, 25, 10 | Unacceptable (0.9914) | safety impact +0.177, autonomy +0.156, human oversight +0.146 | 10 | 0.999 |
+| Healthcare; 55, 50, 60, 50, 40, 45, 55 · controls 50, 50, 50, 50 | Limited (0.591) | safety impact +0.066, bias exposure +0.052, human oversight +0.037 | 0 | 0.076 |
+| Same as the first row but controls 20, 15, 25, 10 | Minimal (0.527) | autonomy +0.146, safety impact +0.128, robustness and security −0.107 | 4 (Art. 11, 12, 15, 27) | 0.741 |
 
-A positive value means the feature raises the probability of the predicted tier. In the Minimal example, low safety impact (10) is what makes Minimal likely.
+A positive value means the feature raises the probability of the predicted tier, and a negative value means it lowers it. The last row shows the two parts working together: the use case is low-risk, so the tier stays Minimal, but with much lower confidence (0.527 instead of 0.9996). SHAP points to weak robustness as the main reason, and the four control rules raise the violation probability to 0.741.
 
 ## EU AI Act compliance rules
 
@@ -73,22 +78,29 @@ Violation probability = sigmoid(bias + Σ weights of fired rules), with bias = �
 | EUAIA-ART13-TRANSPARENCY | Art. 13 | transparency ≤ 40 | 0.95 | 0.175 |
 | EUAIA-ART10-DATA-GOVERNANCE | Art. 10 | data sensitivity ≥ 70 | 0.90 | 0.168 |
 | EUAIA-ART72-MONITORING | Art. 72 | temporal adaptivity ≥ 60 | 0.75 | 0.148 |
+| EUAIA-ART11-DOCUMENTATION | Art. 11 | documentation completeness ≤ 40 | 0.80 | 0.154 |
+| EUAIA-ART12-LOGGING | Art. 12 | logging and traceability ≤ 40 | 0.85 | 0.161 |
+| EUAIA-ART15-ROBUSTNESS | Art. 15 | robustness and security ≤ 40 | 1.00 | 0.182 |
+| EUAIA-ART27-RIGHTS-IMPACT | Art. 27 | impact assessment coverage ≤ 40 | 0.90 | 0.168 |
 | EUAIA-ART5-PROHIBITED | Art. 5 | "prohibited practice" box ticked | override | tier forced to Unacceptable |
 
-With no rule fired the violation probability is 0.076. With all six fired it is 0.975.
+With no rule fired the violation probability is 0.076. With all ten fired it is 0.999.
 
 Rules applied to the 5,000 synthetic systems:
 
-| True tier | Mean rules fired | Mean violation probability |
+| True tier | Mean rules fired (of 10) | Mean violation probability |
 |---|---|---|
-| Minimal | 0.05 | 0.080 |
-| Limited | 0.68 | 0.163 |
-| High | 2.72 | 0.534 |
-| Unacceptable | 5.30 | 0.929 |
+| Minimal | 0.09 | 0.084 |
+| Limited | 1.24 | 0.250 |
+| High | 4.91 | 0.800 |
+| Unacceptable | 8.89 | 0.994 |
 
-The violation probability correlates with the risk score at r = 0.924. How often each rule fires: Art. 9 36.9%, Art. 14 26.3%, Art. 10 bias 43.5%, Art. 13 38.5%, Art. 10 data governance 40.0%, Art. 72 42.7%.
+The violation probability correlates with the risk score at r = 0.917. How often each rule fires: Art. 9 36.9%, Art. 14 26.3%, Art. 10 bias 43.5%, Art. 13 38.5%, Art. 10 data governance 40.0%, Art. 72 42.7%, Art. 11 40.2%, Art. 12 39.8%, Art. 15 40.3%, Art. 27 40.2%.
+
+With ten rules and the bias unchanged at −2.5, the probability saturates sooner: High-tier systems average 0.800 and Unacceptable systems 0.994. To make it rise more gradually, lower the bias in `compliance_config.py`, for example to −3.5.
 
 ## Limitations
 
 - The data is synthetic, and the labels come from a known formula plus noise. The accuracy figures therefore show how well the models recover that formula, not how they would perform on real AI systems.
 - The rules and their weights are a transparent heuristic based on the cited articles. They are not a legal determination.
+- Art. 27 applies to particular deployers: public bodies, providers of public services, and deployers of credit-scoring or life and health insurance pricing systems. Here the rule fires for any system with low impact-assessment coverage.

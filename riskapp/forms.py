@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 
-from .ml.features import NUMERIC_NAMES
+from .ml.features import COMPLIANCE_CONTROLS, NUMERIC_NAMES, RISK_DIMENSIONS
 from .models import GovernanceReport
 
 
@@ -45,7 +45,12 @@ class AssessmentForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for n in NUMERIC_NAMES:  # 0-100 validation comes from the model field validators
             self.fields[n].initial = 50
+            self.fields[n].required = True  # also for the compliance controls, which are nullable in the DB
 
     @property
     def slider_fields(self):
-        return [self[n] for n in NUMERIC_NAMES]
+        return [self[n] for n in RISK_DIMENSIONS]
+
+    @property
+    def control_fields(self):
+        return [self[n] for n in COMPLIANCE_CONTROLS]

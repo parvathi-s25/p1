@@ -6,6 +6,7 @@
 <form method="post" novalidate>{% csrf_token %}
   {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
   <div class="grid grid-2">
+    <div>
     <div class="card">
       <h2>System</h2>
       {% for field in form %}{% if field.name == "system_name" or field.name == "description" or field.name == "domain" %}
@@ -19,16 +20,14 @@
       </div>
     </div>
     <div class="card">
+      <h2>Compliance controls</h2>
+      <p class="help" style="margin-top:-6px">Higher is better. A value of 40 or less fires the matching EU AI Act rule.</p>
+      {% for field in form.control_fields %}{% include "riskapp/_slider.html" %}{% endfor %}
+    </div>
+    </div>
+    <div class="card">
       <h2>Risk dimensions</h2>
-      {% for field in form.slider_fields %}
-      <div class="slider-row">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        <output class="slider-value" id="{{ field.id_for_label }}_out">{{ field.value|default:50 }}</output>
-        <div class="help">{{ field.help_text }}</div>
-        {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-      </div>
-      {% endfor %}
+      {% for field in form.slider_fields %}{% include "riskapp/_slider.html" %}{% endfor %}
     </div>
   </div>
   <div class="actions"><button class="btn" type="submit">Assess risk</button>

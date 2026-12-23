@@ -19,14 +19,27 @@ from riskapp.ml.features import TIER_LABELS
 from riskapp.models import GovernanceReport
 from riskapp.rules import evaluate_rules, sigmoid
 
+GOOD_CONTROLS = dict(documentation_completeness=90, logging_traceability=90, robustness_security=90,
+                     impact_assessment_coverage=90)
+WEAK_CONTROLS = dict(documentation_completeness=20, logging_traceability=15, robustness_security=25,
+                     impact_assessment_coverage=10)
 SAFE = dict(domain="Finance", autonomy=10, human_oversight=90, data_sensitivity=15, transparency=85,
-            temporal_adaptivity=10, bias_exposure=10, safety_impact=10)
+            temporal_adaptivity=10, bias_exposure=10, safety_impact=10, **GOOD_CONTROLS)
 RISKY = dict(domain="Autonomous", autonomy=90, human_oversight=20, data_sensitivity=85, transparency=25,
-             temporal_adaptivity=75, bias_exposure=80, safety_impact=90)
+             temporal_adaptivity=75, bias_exposure=80, safety_impact=90, **WEAK_CONTROLS)
 # Risky on safety and oversight only: exactly the Art. 9 and Art. 14 rules should fire.
 RISKY_PARTIAL = dict(domain="Healthcare", autonomy=85, human_oversight=30, data_sensitivity=50, transparency=60,
-                     temporal_adaptivity=40, bias_exposure=40, safety_impact=80)
+                     temporal_adaptivity=40, bias_exposure=40, safety_impact=80, documentation_completeness=70,
+                     logging_traceability=65, robustness_security=60, impact_assessment_coverage=75)
+# Low-risk use case but weak compliance controls: only the four control rules should fire.
+WEAK_CONTROLS_ONLY = dict(SAFE, **WEAK_CONTROLS)
 ALL_RULE_IDS = [r["id"] for r in cfg.RULES]
+CONTROL_RULES = {
+    "documentation_completeness": ("EUAIA-ART11-DOCUMENTATION", "Art. 11", 0.80),
+    "logging_traceability": ("EUAIA-ART12-LOGGING", "Art. 12", 0.85),
+    "robustness_security": ("EUAIA-ART15-ROBUSTNESS", "Art. 15", 1.00),
+    "impact_assessment_coverage": ("EUAIA-ART27-RIGHTS-IMPACT", "Art. 27", 0.90),
+}
 PASSWORD = "Gov3rnance!2026"
 
 
@@ -45,11 +58,30 @@ class RuleEngineTests(TestCase):
 
     def test_thresholds_are_inclusive(self):
         edge = dict(SAFE, autonomy=70, human_oversight=40, safety_impact=70, bias_exposure=60,
-                    transparency=40, data_sensitivity=70, temporal_adaptivity=60)
+                    transparency=40, data_sensitivity=70, temporal_adaptivity=60, documentation_completeness=40,
+                    logging_traceability=40, robustness_security=40, impact_assessment_coverage=40)
         self.assertEqual([r["id"] for r in evaluate_rules(edge)["fired"]], ALL_RULE_IDS)
         just_below = dict(SAFE, autonomy=69, human_oversight=41, safety_impact=69, bias_exposure=59,
-                          transparency=41, data_sensitivity=69, temporal_adaptivity=59)
+                          transparency=41, data_sensitivity=69, temporal_adaptivity=59, documentation_completeness=41,
+                          logging_traceability=41, robustness_security=41, impact_assessment_coverage=41)
         self.assertEqual(evaluate_rules(just_below)["fired"], [])
+
+    def test_ten_rules_configured(self):
+        self.assertEqual(len(cfg.RULES), 10)
+        self.assertEqual(len(set(ALL_RULE_IDS)), 10)
+
+    def test_each_control_rule_fires_at_40_or_less(self):
+        for field, (rule_id, article, weight) in CONTROL_RULES.items():
+            with self.subTest(field=field):
+                fired = evaluate_rules(dict(SAFE, **{field: 40}))["fired"]
+                self.assertEqual([r["id"] for r in fired], [rule_id])
+                self.assertEqual(fired[0]["article"], article)
+                self.assertEqual(fired[0]["weight"], weight)
+                self.assertIn(f"is 40/100 (at most 40)", fired[0]["reason"])
+                self.assertAlmostEqual(evaluate_rules(dict(SAFE, **{field: 40}))["violation_probability"],
+                                       sigmoid(cfg.BIAS + weight), places=4)
+                self.assertEqual(evaluate_rules(dict(SAFE, **{field: 41}))["fired"], [])
+                self.assertEqual(len(evaluate_rules(dict(SAFE, **{field: 0}))["fired"]), 1)
 
     def test_art14_needs_both_conditions(self):
         self.assertEqual(evaluate_rules(dict(SAFE, autonomy=90, human_oversight=90))["fired"], [])
@@ -96,6 +128,23 @@ class RiskySystemTests(TestCase):
         self.assertIn(r["tier_label"], {"High", "Unacceptable"})
         self.assertEqual([f["id"] for f in r["fired_rules"]], ALL_RULE_IDS)
         self.assertGreater(r["violation_probability"], 0.9)
+
+    def test_weak_controls_fire_only_the_four_control_rules(self):
+        r = run_assessment(WEAK_CONTROLS_ONLY)
+        self.assertEqual({f["id"] for f in r["fired_rules"]}, {v[0] for v in CONTROL_RULES.values()})
+        expected = sigmoid(cfg.BIAS + sum(v[2] for v in CONTROL_RULES.values()))
+        self.assertAlmostEqual(r["violation_probability"], expected, places=4)
+
+    def test_new_inputs_are_explained_by_shap(self):
+        r = run_assessment(WEAK_CONTROLS_ONLY)
+        self.assertEqual(len(r["shap_all"]), 12)  # 11 inputs + domain
+        by_feature = {d["feature"]: d for d in r["shap_all"]}
+        for field in CONTROL_RULES:
+            self.assertIn(field, by_feature)
+            self.assertNotEqual(by_feature[field]["rf_shap"], 0)
+        # The weak controls are what moves this otherwise low-risk system, so they rank among the top drivers.
+        top = {d["feature"] for d in r["shap_drivers"]}
+        self.assertTrue(top & set(CONTROL_RULES), top)
 
     def test_partially_risky_system_fires_only_matching_rules(self):
         r = run_assessment(RISKY_PARTIAL)
@@ -169,6 +218,47 @@ class SavedReportMatchesScreenTests(TestCase):
                 self.assertIn(f"{d['shap']:+.4f}", shap_table)
             for p in report.ensemble_probs:
                 self.assertIn(f"{p * 100:.1f}%", html)
+
+    def test_form_shows_all_eleven_sliders(self):
+        html = self.client.get(reverse("assess")).content.decode()
+        self.assertEqual(html.count('type="range"'), 11)
+        self.assertIn("Compliance controls", html)
+        for field in CONTROL_RULES:
+            self.assertIn(f'name="{field}"', html)
+
+    def test_missing_control_value_is_rejected(self):
+        data = form_data(SAFE)
+        del data["robustness_security"]
+        resp = self.client.post(reverse("assess"), data)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(GovernanceReport.objects.count(), 0)
+
+    def test_new_rules_and_inputs_shown_on_report_and_saved(self):
+        self.client.post(reverse("assess"), form_data(WEAK_CONTROLS_ONLY, name="Chatbot"))
+        report = GovernanceReport.objects.get()
+        self.assertEqual(report.robustness_security, 25)
+        self.assertEqual(report.inputs, WEAK_CONTROLS_ONLY)
+        html = self.client.get(reverse("report_detail", args=[report.pk])).content.decode()
+        for rule_id, article, _ in CONTROL_RULES.values():
+            self.assertIn(rule_id, html)
+            self.assertIn(article, html)
+        self.assertIn("robustness and security is 25/100", html)
+        self.assertIn("Compliance controls", html)
+        self.assertIn("4 / 10", html)
+
+    def test_report_saved_before_new_inputs_still_renders(self):
+        legacy_inputs = {k: v for k, v in SAFE.items() if k not in CONTROL_RULES}
+        fresh = run_assessment(SAFE)
+        report = GovernanceReport.objects.create(
+            owner=self.user, system_name="Legacy", **legacy_inputs, rf_probs=fresh["rf_probs"],
+            resnet_probs=fresh["resnet_probs"], ensemble_probs=fresh["ensemble_probs"], model_tier=0,
+            risk_tier=0, fired_rules=[], rule_logit=cfg.BIAS, violation_probability=0.0759,
+            shap_drivers=fresh["shap_drivers"], summary="old", summary_source="local")
+        self.assertIsNone(report.documentation_completeness)
+        resp = self.client.get(reverse("report_detail", args=[report.pk]))
+        self.assertContains(resp, "Documentation completeness")
+        pdf = self.client.get(reverse("report_pdf", args=[report.pk]))
+        self.assertTrue(pdf.content.startswith(b"%PDF-"))
 
     def test_invalid_slider_value_is_rejected(self):
         resp = self.client.post(reverse("assess"), form_data(dict(SAFE, autonomy=150)))

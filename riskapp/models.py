@@ -3,14 +3,16 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
-from .ml.features import DOMAINS, NUMERIC_FEATURES, TIER_LABELS
+from .ml.features import DOMAINS, NUMERIC_FEATURES, NUMERIC_NAMES, RISK_DIMENSIONS, TIER_LABELS
 
 SLIDER_HELP = {name: desc for name, _, desc in NUMERIC_FEATURES}
 
 
-def slider(name, label):
+def slider(name, label, null=False):
+    # null=True only for inputs added after reports already existed; the form still requires a value.
     return models.PositiveSmallIntegerField(
-        label, help_text=SLIDER_HELP[name], validators=[MinValueValidator(0), MaxValueValidator(100)])
+        label, help_text=SLIDER_HELP[name], null=null,
+        validators=[MinValueValidator(0), MaxValueValidator(100)])
 
 
 class GovernanceReport(models.Model):
@@ -36,6 +38,11 @@ class GovernanceReport(models.Model):
     temporal_adaptivity = slider("temporal_adaptivity", "Temporal adaptivity")
     bias_exposure = slider("bias_exposure", "Bias exposure")
     safety_impact = slider("safety_impact", "Safety impact")
+    # Compliance controls (added in migration 0002; empty on reports saved before they existed).
+    documentation_completeness = slider("documentation_completeness", "Documentation completeness", null=True)
+    logging_traceability = slider("logging_traceability", "Logging and traceability", null=True)
+    robustness_security = slider("robustness_security", "Robustness and security", null=True)
+    impact_assessment_coverage = slider("impact_assessment_coverage", "Impact assessment coverage", null=True)
     prohibited_practice = models.BooleanField(
         "Prohibited practice (Art. 5)", default=False,
         help_text="Tick if the system performs a practice prohibited by Art. 5 of the EU AI Act.")
@@ -85,13 +92,17 @@ class GovernanceReport(models.Model):
 
     @property
     def inputs(self):
-        names = ["domain", "autonomy", "human_oversight", "data_sensitivity", "transparency",
-                 "temporal_adaptivity", "bias_exposure", "safety_impact"]
-        return {n: getattr(self, n) for n in names}
+        return {"domain": self.domain, **{n: getattr(self, n) for n in NUMERIC_NAMES}}
 
     @property
     def input_rows(self):
         return [(label, getattr(self, name)) for name, label, _ in NUMERIC_FEATURES]
+
+    @property
+    def input_groups(self):
+        """[(group title, [(label, value), ...]), ...] - value is None on reports saved before an input existed."""
+        rows = self.input_rows
+        return [("Risk dimensions", rows[:len(RISK_DIMENSIONS)]), ("Compliance controls", rows[len(RISK_DIMENSIONS):])]
 
     @property
     def prob_rows(self):

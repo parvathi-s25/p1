@@ -76,7 +76,8 @@ def build_report_pdf(report):
                                   f"{report.model_tier_label}.", "base")]
 
     story.append(Paragraph("Inputs (0-100)", st["h2"]))
-    rows = [["Input", "Value"], ["Domain", report.domain]] + [[label, str(v)] for label, v in report.input_rows]
+    rows = [["Input", "Value"], ["Domain", report.domain]]
+    rows += [[label, "-" if v is None else str(v)] for label, v in report.input_rows]
     rows.append(["Prohibited practice (Art. 5)", "Yes" if report.prohibited_practice else "No"])
     story.append(_table(rows, [W * 0.4, W * 0.15]))
 

@@ -60,13 +60,15 @@ def local_summary_text(system_name, inputs, result):
         lines.append(
             f"{len(fired)} EU AI Act rule(s) fired: "
             + ", ".join(f"{r['article']} {r['title'].lower()}" for r in fired)
-            + f". Estimated compliance-violation probability: {result['violation_probability']:.0%}."
+            + f". Estimated compliance-violation probability: {result['violation_probability']:.1%}."
         )
-        lines.append("Recommended actions: " + " ".join(f"({i}) {ACTIONS[r['id']]}" for i, r in enumerate(fired, 1)))
+        lines.append("Recommended actions: " + " ".join(
+            f"({i}) {ACTIONS.get(r['id'], 'Address the obligations of ' + r['article'] + '.')}"
+            for i, r in enumerate(fired, 1)))
     else:
         lines.append(
             f"No EU AI Act rule fired; estimated compliance-violation probability is "
-            f"{result['violation_probability']:.0%}. Keep documentation and periodic reviews up to date."
+            f"{result['violation_probability']:.1%}. Keep documentation and periodic reviews up to date."
         )
     return " ".join(lines)
 
@@ -78,6 +80,10 @@ ACTIONS = {
     "EUAIA-ART13-TRANSPARENCY": "Provide instructions for use and explanations that let deployers interpret outputs.",
     "EUAIA-ART10-DATA-GOVERNANCE": "Document data provenance, quality checks and safeguards for sensitive data.",
     "EUAIA-ART72-MONITORING": "Put a post-market monitoring plan in place to detect drift after deployment.",
+    "EUAIA-ART11-DOCUMENTATION": "Complete the Annex IV technical documentation and keep it under version control.",
+    "EUAIA-ART12-LOGGING": "Enable automatic, tamper-evident event logging with a defined retention period.",
+    "EUAIA-ART15-ROBUSTNESS": "Run robustness and adversarial testing and add security controls against model attacks.",
+    "EUAIA-ART27-RIGHTS-IMPACT": "Carry out and document a fundamental rights impact assessment before deployment.",
 }
 
 

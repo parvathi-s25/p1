@@ -1,0 +1,7 @@
+<div class="slider-row">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  <output class="slider-value" id="{{ field.id_for_label }}_out">{{ field.value|default:50 }}</output>
+  <div class="help">{{ field.help_text }}</div>
+  {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+</div>

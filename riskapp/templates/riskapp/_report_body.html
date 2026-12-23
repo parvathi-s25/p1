@@ -37,7 +37,10 @@
     <h2>Inputs</h2>
     <table>
       <tr><td>Domain</td><td class="num">{{ report.domain }}</td></tr>
-      {% for label, v in report.input_rows %}<tr><td>{{ label }}</td><td class="num">{{ v }}</td></tr>{% endfor %}
+      {% for title, rows in report.input_groups %}
+        <tr><th colspan="2">{{ title }}</th></tr>
+        {% for label, v in rows %}<tr><td>{{ label }}</td><td class="num">{{ v|default_if_none:"–" }}</td></tr>{% endfor %}
+      {% endfor %}
       <tr><td>Prohibited practice (Art. 5)</td><td class="num">{{ report.prohibited_practice|yesno:"Yes,No" }}</td></tr>
     </table>
   </div>

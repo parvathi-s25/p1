@@ -4,7 +4,7 @@ A Django web app that classifies an AI system into an EU AI Act style risk tier 
 
 - **Risk classification:** a Random Forest (scikit-learn) and a tabular ResNet (PyTorch). The final tier comes from the average of the two models' probabilities.
 - **Explanations:** real SHAP values. The Random Forest uses `TreeExplainer` and the ResNet uses `GradientExplainer`. The top 5 drivers are shown.
-- **Compliance:** six EU AI Act rules (Articles 9, 10, 13, 14 and 72), each with a weight. They give a violation probability of `sigmoid(bias + Σ weights)`. An optional Art. 5 "prohibited practice" box forces the tier to Unacceptable.
+- **Compliance:** ten EU AI Act rules (Articles 9, 10, 11, 12, 13, 14, 15, 27 and 72), each with a weight. They give a violation probability of `sigmoid(bias + Σ weights)`. An optional Art. 5 "prohibited practice" box forces the tier to Unacceptable.
 - **Summary:** a LangGraph flow that uses a Groq LLM when `GROQ_API_KEY` is set in `.env`. Otherwise, or if the call fails, it writes a local text summary.
 - **Accounts:** new users register, and an administrator must activate them before they can log in.
 
@@ -45,7 +45,9 @@ python scripts\generate_dataset.py
 python scripts\train_models.py
 ```
 
-`generate_dataset.py` writes 5,000 rows to `data\synthetic_ai_systems.csv`. `train_models.py` runs 5-fold cross-validation and saves the models, then prints the accuracy table. It takes about 3 minutes on a laptop CPU.
+`generate_dataset.py` writes 5,000 rows with 11 inputs to `data\synthetic_ai_systems.csv`. `train_models.py` runs 5-fold cross-validation and saves the models, then prints the accuracy table. It takes 1–3 minutes on a laptop CPU.
+
+If you change the inputs, retrain before starting the server: the saved models must have the same features as the form.
 
 ### Create the database and an administrator
 
@@ -67,7 +69,7 @@ Open <http://127.0.0.1:8000/>.
 1. **Register:** click *Register* and fill in the form. The account is created inactive.
 2. **Activate the account (administrator):** log in at <http://127.0.0.1:8000/admin/> with the superuser. Go to *Users*, tick the new user, choose **"Activate selected accounts"** from the *Action* list, then click *Go*.
 3. **Log in** with the activated account.
-4. **Risk assessment:** enter the system name and domain, set the seven sliders (0–100), and tick *Prohibited practice (Art. 5)* if it applies. Click **Assess risk**.
+4. **Risk assessment:** enter the system name and domain. Set the seven *risk dimension* sliders and the four *compliance control* sliders (0–100; a control at 40 or below fires its rule). Tick *Prohibited practice (Art. 5)* if it applies, then click **Assess risk**.
 5. The **result page** shows:
    - the final tier
    - the probabilities from the Random Forest, the ResNet and the ensemble
@@ -82,7 +84,7 @@ Regular users see only their own reports. Staff users see all reports.
 
 ## Changing the compliance rules
 
-All thresholds, weights and the bias are in **`riskapp/compliance_config.py`**. Edit a number, save, and restart the server. The Compliance Rules page, result pages, reports and PDFs all read from this file. Reports saved earlier keep the rules that fired when they were created.
+All thresholds, weights and the bias are in **`riskapp/compliance_config.py`**. Edit a number, save, and restart the server. To add a rule on an existing input, append an entry to `RULES`. To add a new input, add it to `NUMERIC_FEATURES` in `riskapp/ml/features.py`, add a model field and migration, then regenerate the data and retrain. The Compliance Rules page, result pages, reports and PDFs all read from this file. Reports saved earlier keep the rules that fired when they were created.
 
 ## Running the tests
 
@@ -90,11 +92,13 @@ All thresholds, weights and the bias are in **`riskapp/compliance_config.py`**. 
 python manage.py test riskapp
 ```
 
-There are 25 tests, and they take about 30 seconds. They cover:
+There are 33 tests, and they take about 35 seconds. They cover:
 - A safe system: low autonomy and high oversight give Minimal, with no rules fired.
 - Risky systems: they give High or Unacceptable, with exactly the expected rules fired.
 - Saved reports: what is saved matches what the result page and the report page show.
 - Registration, admin activation, login, access control and PDF download.
+- The four compliance-control rules: each fires at 40 and not at 41, and weak controls alone fire exactly those four rules.
+- The new inputs appearing in the form, the SHAP drivers, the saved report and the report page, and older reports (saved before the controls existed) still rendering.
 - The rule engine edge cases, the Art. 5 override, SHAP additivity and the LLM fallback.
 
 The tests need the trained models in `ml_models/`. They never call the Groq API.

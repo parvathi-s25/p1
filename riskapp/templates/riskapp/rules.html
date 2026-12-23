@@ -20,7 +20,7 @@
   <div class="card">
     <h2>How the violation probability is computed</h2>
     <p><code>P(violation) = sigmoid(bias + Σ weights of fired rules)</code>, with bias = <strong>{{ bias }}</strong>.</p>
-    <p>No rule fired: sigmoid({{ bias }}) = <strong>{{ base_prob }}</strong>. All six fired: <strong>{{ all_prob }}</strong>.</p>
+    <p>No rule fired: sigmoid({{ bias }}) = <strong>{{ base_prob }}</strong>. All {{ rule_count }} fired: <strong>{{ all_prob }}</strong>.</p>
     <p class="small muted">Thresholds are inclusive (≥ / ≤) and inputs are on a 0-100 scale. Thresholds, weights and the bias live in <code>riskapp/compliance_config.py</code>.</p>
   </div>
   <div class="card">

@@ -82,7 +82,7 @@ def compliance_rules(request):
     return render(request, "riskapp/rules.html", {
         "rules": rules_table(), "bias": cfg.BIAS, "base_prob": round(sigmoid(cfg.BIAS), 3),
         "all_prob": round(sigmoid(cfg.BIAS + sum(r["weight"] for r in cfg.RULES)), 3),
-        "prohibited": cfg.PROHIBITED_PRACTICE,
+        "prohibited": cfg.PROHIBITED_PRACTICE, "rule_count": len(cfg.RULES),
     })
 
 
