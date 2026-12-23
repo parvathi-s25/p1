@@ -1,0 +1,9 @@
+{% extends "riskapp/base.html" %}
+{% block title %}Report: {{ report.system_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Governance report: {{ report.system_name }}</h1><div class="muted"><a href="{% url 'report_list' %}">&larr; All reports</a></div></div>
+  <div class="actions"><a class="btn" id="pdf-download" href="{% url 'report_pdf' report.pk %}">Download PDF</a></div>
+</div>
+{% include "riskapp/_report_body.html" %}
+{% endblock %}

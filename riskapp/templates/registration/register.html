@@ -1,0 +1,20 @@
+{% extends "riskapp/base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="card auth-card">
+  <h1>Register</h1>
+  <p class="muted">New accounts stay inactive until an administrator activates them.</p>
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% for field in form %}
+      <div class="form-row">
+        {{ field.label_tag }}{{ field }}
+        {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        {% if field.help_text and field.name != "password1" %}<div class="helptext">{{ field.help_text|safe }}</div>{% endif %}
+        {% if field.name == "password1" %}<div class="helptext">At least 8 characters, not entirely numeric and not a common password.</div>{% endif %}
+      </div>
+    {% endfor %}
+    <button class="btn" type="submit">Create account</button>
+  </form>
+</div>
+{% endblock %}

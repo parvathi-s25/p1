@@ -1,0 +1,25 @@
+{% extends "riskapp/base.html" %}
+{% load riskextras %}
+{% block title %}Governance reports{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Governance reports</h1><div class="muted">{% if user.is_staff %}All users' reports{% else %}Your saved assessments{% endif %}</div></div>
+  <a class="btn" href="{% url 'assess' %}">New risk assessment</a>
+</div>
+<div class="card">
+{% if reports %}
+<table>
+  <tr><th>#</th><th>System</th><th>Domain</th><th>Tier</th><th class="num">Violation prob.</th><th>Rules fired</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th>Date</th><th></th></tr>
+  {% for r in reports %}
+  <tr><td>{{ r.pk }}</td><td><a href="{% url 'report_detail' r.pk %}">{{ r.system_name }}</a></td><td>{{ r.domain }}</td>
+    <td><span class="tier {{ r.tier_css }}">{{ r.tier_label }}</span>{% if r.prohibited_practice %} <span class="pill">Art. 5</span>{% endif %}</td>
+    <td class="num">{{ r.violation_probability|pct }}</td>
+    <td class="small">{% for f in r.fired_rules %}{{ f.article }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</td>
+    {% if user.is_staff %}<td>{{ r.owner.username }}</td>{% endif %}
+    <td class="small">{{ r.created_at|date:"d M Y H:i" }}</td>
+    <td><a href="{% url 'report_pdf' r.pk %}">PDF</a></td></tr>
+  {% endfor %}
+</table>
+{% else %}<div class="empty">No reports yet.</div>{% endif %}
+</div>
+{% endblock %}

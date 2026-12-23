@@ -1,0 +1,16 @@
+{% extends "riskapp/base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="card auth-card">
+  <h1>Log in</h1>
+  <p class="muted">Use the account an administrator has activated for you.</p>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <div class="form-row">{{ form.username.label_tag }}{{ form.username }}</div>
+    <div class="form-row">{{ form.password.label_tag }}{{ form.password }}</div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn" type="submit">Log in</button>
+  </form>
+  <p class="small muted" style="margin-top:16px">No account yet? <a href="{% url 'register' %}">Register</a>; an administrator will activate it.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{
+  "trained_at": "2026-12-23T08:53:01+00:00",
+  "dataset_rows": 5000,
+  "dev_rows": 4000,
+  "test_rows": 1000,
+  "features": [
+    "autonomy",
+    "human_oversight",
+    "data_sensitivity",
+    "transparency",
+    "temporal_adaptivity",
+    "bias_exposure",
+    "safety_impact",
+    "domain_Healthcare",
+    "domain_Finance",
+    "domain_Autonomous"
+  ],
+  "tiers": [
+    "Minimal",
+    "Limited",
+    "High",
+    "Unacceptable"
+  ],
+  "rf_params": {
+    "n_estimators": 200,
+    "min_samples_leaf": 3,
+    "max_features": "sqrt",
+    "random_state": 42
+  },
+  "resnet_arch": {
+    "width": 128,
+    "n_blocks": 4,
+    "dropout": 0.15
+  },
+  "resnet_train": {
+    "epochs": 120,
+    "batch_size": 128,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "patience": 20
+  },
+  "resnet_final_epochs_run": 90,
+  "results": [
+    {
+      "model": "Random Forest",
+      "cv_accuracy_mean": 0.9014999999999999,
+      "cv_accuracy_std": 0.016944763202830553,
+      "cv_macro_f1_mean": 0.8988725258909038,
+      "test_accuracy": 0.87,
+      "test_macro_f1": 0.8668441081094401
+    },
+    {
+      "model": "Tabular ResNet",
+      "cv_accuracy_mean": 0.9024999999999999,
+      "cv_accuracy_std": 0.013133925536563682,
+      "cv_macro_f1_mean": 0.8998240030114646,
+      "test_accuracy": 0.874,
+      "test_macro_f1": 0.8713922575062238
+    },
+    {
+      "model": "Ensemble (mean prob.)",
+      "cv_accuracy_mean": 0.9092499999999999,
+      "cv_accuracy_std": 0.01158123482190049,
+      "cv_macro_f1_mean": 0.9067992524202821,
+      "test_accuracy": 0.878,
+      "test_macro_f1": 0.8750872533862534
+    }
+  ],
+  "ensemble_test_confusion_matrix": [
+    [
+      213,
+      27,
+      0,
+      0
+    ],
+    [
+      20,
+      227,
+      13,
+      0
+    ],
+    [
+      0,
+      27,
+      174,
+      15
+    ],
+    [
+      0,
+      0,
+      20,
+      264
+    ]
+  ],
+  "versions": {
+    "scikit-learn": "1.8.0",
+    "torch": "2.10.0+cpu"
+  }
+}

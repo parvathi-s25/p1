@@ -1,0 +1,46 @@
+{% extends "riskapp/base.html" %}
+{% block title %}Risk assessment{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Risk assessment</h1>
+  <div class="muted">Describe the AI system on each dimension (0 = none, 100 = maximum).</div></div></div>
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>System</h2>
+      {% for field in form %}{% if field.name == "system_name" or field.name == "description" or field.name == "domain" %}
+        <div class="form-row">{{ field.label_tag }}{{ field }}
+          {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>
+      {% endif %}{% endfor %}
+      <div class="form-row" style="margin-top:22px">
+        <label class="check">{{ form.prohibited_practice }}
+          <span><strong>Prohibited practice ({{ prohibited.article }})</strong><br>
+          <span class="help">{{ form.prohibited_practice.help_text }} Ticking this forces the tier to Unacceptable.</span></span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Risk dimensions</h2>
+      {% for field in form.slider_fields %}
+      <div class="slider-row">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        <output class="slider-value" id="{{ field.id_for_label }}_out">{{ field.value|default:50 }}</output>
+        <div class="help">{{ field.help_text }}</div>
+        {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="actions"><button class="btn" type="submit">Assess risk</button>
+    <a class="btn secondary" href="{% url 'compliance_rules' %}">View compliance rules</a></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("input.slider").forEach(function (s) {
+  var out = document.getElementById(s.id + "_out");
+  var sync = function () { out.textContent = s.value; };
+  s.addEventListener("input", sync); sync();
+});
+</script>
+{% endblock %}

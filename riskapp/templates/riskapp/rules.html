@@ -1,0 +1,31 @@
+{% extends "riskapp/base.html" %}
+{% block title %}Compliance rules{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Compliance rules</h1>
+  <div class="muted">EU AI Act (Regulation (EU) 2024/1689) checks applied to every assessment.</div></div></div>
+<div class="card">
+  <table>
+    <tr><th>Rule</th><th>Article</th><th>Fires when</th><th class="num">Weight</th><th class="num">P(violation) if only this fires</th></tr>
+    {% for r in rules %}
+    <tr><td><span class="mono"><strong>{{ r.id }}</strong></span><div class="small muted">{{ r.title }}</div></td>
+      <td>{{ r.article }}</td><td>{{ r.trigger }}</td><td class="num">{{ r.weight }}</td><td class="num">{{ r.prob_alone }}</td></tr>
+    <tr><td></td><td colspan="4" class="small muted" style="border-top:0">{{ r.explanation }}</td></tr>
+    {% endfor %}
+    <tr><td><span class="mono"><strong>{{ prohibited.id }}</strong></span><div class="small muted">{{ prohibited.title }}</div></td>
+      <td>{{ prohibited.article }}</td><td>"Prohibited practice" box ticked on the form</td><td class="num">override</td><td class="num">tier = Unacceptable</td></tr>
+    <tr><td></td><td colspan="4" class="small muted">{{ prohibited.explanation }}</td></tr>
+  </table>
+</div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>How the violation probability is computed</h2>
+    <p><code>P(violation) = sigmoid(bias + Σ weights of fired rules)</code>, with bias = <strong>{{ bias }}</strong>.</p>
+    <p>No rule fired: sigmoid({{ bias }}) = <strong>{{ base_prob }}</strong>. All six fired: <strong>{{ all_prob }}</strong>.</p>
+    <p class="small muted">Thresholds are inclusive (≥ / ≤) and inputs are on a 0-100 scale. Thresholds, weights and the bias live in <code>riskapp/compliance_config.py</code>.</p>
+  </div>
+  <div class="card">
+    <h2>How rules relate to the risk tier</h2>
+    <p>The tier (Minimal, Limited, High, Unacceptable) comes from the machine-learning ensemble. The rules are a separate, transparent check that names the EU AI Act obligations a system is likely to engage. The only rule that changes the tier is the Art. 5 prohibited-practice declaration.</p>
+  </div>
+</div>
+{% endblock %}

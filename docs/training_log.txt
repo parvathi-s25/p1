@@ -1,0 +1,24 @@
+Dataset: 5000 rows | development 4000 | held-out test 1000
+Features (10): autonomy, human_oversight, data_sensitivity, transparency, temporal_adaptivity, bias_exposure, safety_impact, domain_Healthcare, domain_Finance, domain_Autonomous
+
+Fold 1: RF 0.8775 | ResNet 0.8800 | Ensemble 0.8912
+Fold 2: RF 0.9100 | ResNet 0.8988 | Ensemble 0.9113
+Fold 3: RF 0.9187 | ResNet 0.9113 | Ensemble 0.9163
+Fold 4: RF 0.9163 | ResNet 0.9187 | Ensemble 0.9250
+Fold 5: RF 0.8850 | ResNet 0.9038 | Ensemble 0.9025
+Cross-validation took 102s
+
+Model                       5-fold CV accuracy  CV macro-F1  Test accuracy  Test macro-F1
+-----------------------------------------------------------------------------------------
+Random Forest                0.9015 +/- 0.0169       0.8989         0.8700         0.8668
+Tabular ResNet               0.9025 +/- 0.0131       0.8998         0.8740         0.8714
+Ensemble (mean prob.)        0.9092 +/- 0.0116       0.9068         0.8780         0.8751
+
+Ensemble confusion matrix on the test set (rows = true tier, columns = predicted tier):
+                Minima  Limite    High  Unacce
+  Minimal          213      27       0       0
+  Limited           20     227      13       0
+  High               0      27     174      15
+  Unacceptable       0       0      20     264
+
+Saved models and metrics to C:\Users\Parvathi\OneDrive\Desktop\p1\ml_models

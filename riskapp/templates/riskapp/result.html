@@ -1,0 +1,11 @@
+{% extends "riskapp/base.html" %}
+{% block title %}Assessment result{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Assessment result</h1><div class="muted">Saved as governance report #{{ report.pk }}.</div></div>
+  <div class="actions"><a class="btn secondary" href="{% url 'report_detail' report.pk %}">Open report</a>
+    <a class="btn secondary" href="{% url 'report_pdf' report.pk %}">Download PDF</a>
+    <a class="btn" href="{% url 'assess' %}">New assessment</a></div>
+</div>
+{% include "riskapp/_report_body.html" %}
+{% endblock %}

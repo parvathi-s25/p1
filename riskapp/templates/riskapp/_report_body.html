@@ -1,0 +1,78 @@
+{% load riskextras %}
+<div class="card">
+  <div class="verdict">
+    <div><div class="stat"><div class="label">Final risk tier</div></div>
+      <div class="big {{ report.tier_css }}" id="final-tier">{{ report.tier_label }}</div></div>
+    <div class="stat"><div class="label">Ensemble confidence</div>
+      <div class="value">{% with p=report.ensemble_probs %}{% for v in p %}{% if forloop.counter0 == report.model_tier %}{{ v|pct }}{% endif %}{% endfor %}{% endwith %}</div></div>
+    <div class="stat"><div class="label">Compliance-violation probability</div>
+      <div class="value" id="violation-prob">{{ report.violation_probability|pct }}</div></div>
+    <div class="stat"><div class="label">Rules fired</div><div class="value">{{ report.fired_rules|length }} / {{ report.rule_count }}</div></div>
+  </div>
+  <p class="muted small" style="margin:12px 0 0">{{ report.system_name }} · {{ report.domain }} · report #{{ report.pk }} · {{ report.created_at|date:"d M Y H:i" }} · {{ report.owner.username }}</p>
+  {% if report.description %}<p style="margin:8px 0 0">{{ report.description }}</p>{% endif %}
+</div>
+
+{% if report.prohibited_practice %}
+<div class="rule prohibited">
+  <div><span class="rid">EUAIA-ART5-PROHIBITED</span><span class="pill">Art. 5</span><span class="pill">overrides tier</span></div>
+  <div>The assessor declared a practice prohibited by Art. 5 of the EU AI Act, so the tier is set to <strong>Unacceptable</strong>. The models alone predicted <strong>{{ report.model_tier_label }}</strong>.</div>
+</div>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Model probabilities</h2>
+    <table>
+      <tr><th>Tier</th><th class="num">Random Forest</th><th class="num">ResNet</th><th class="num">Ensemble</th></tr>
+      {% for tier, rf, nn, en in report.prob_rows %}
+      <tr class="{% if forloop.counter0 == report.model_tier %}chosen{% endif %}">
+        <td>{{ tier }}</td><td class="num">{{ rf|pct }}</td><td class="num">{{ nn|pct }}</td>
+        <td class="num">{{ en|pct }}<div class="probbar"><span style="width:{{ en|bar }}%"></span></div></td></tr>
+      {% endfor %}
+    </table>
+    <p class="small muted">Ensemble = mean of the Random Forest and ResNet probabilities. Highlighted row = predicted tier.</p>
+  </div>
+  <div class="card">
+    <h2>Inputs</h2>
+    <table>
+      <tr><td>Domain</td><td class="num">{{ report.domain }}</td></tr>
+      {% for label, v in report.input_rows %}<tr><td>{{ label }}</td><td class="num">{{ v }}</td></tr>{% endfor %}
+      <tr><td>Prohibited practice (Art. 5)</td><td class="num">{{ report.prohibited_practice|yesno:"Yes,No" }}</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Top 5 risk drivers (SHAP)</h2>
+  <table id="shap-table">
+    <tr><th>#</th><th>Feature</th><th class="num">Value</th><th class="num">RF SHAP</th><th class="num">ResNet SHAP</th><th class="num">Ensemble SHAP</th><th>Effect</th></tr>
+    {% for d in report.shap_drivers %}
+    <tr><td>{{ forloop.counter }}</td><td>{{ d.label }}</td><td class="num">{{ d.value }}</td>
+      <td class="num">{{ d.rf_shap|signed }}</td><td class="num">{{ d.resnet_shap|signed }}</td>
+      <td class="num {% if d.shap > 0 %}pos{% else %}neg{% endif %}"><strong>{{ d.shap|signed }}</strong></td>
+      <td class="small">{{ d.direction }} the {{ report.model_tier_label }} probability</td></tr>
+    {% endfor %}
+  </table>
+  <p class="small muted">SHAP values are changes in the probability of the predicted tier ({{ report.model_tier_label }}) relative to the average system. Random Forest: TreeExplainer; ResNet: GradientExplainer; ensemble = mean of both. The three domain columns are combined into one row.</p>
+</div>
+
+<div class="card">
+  <h2>EU AI Act rules fired</h2>
+  {% for r in report.fired_rules %}
+  <div class="rule">
+    <div><span class="rid">{{ r.id }}</span><span class="pill">{{ r.article }}</span><span class="pill">weight {{ r.weight }}</span></div>
+    <div class="small muted">{{ r.title }} · trigger: {{ r.trigger }}</div>
+    <div>{{ r.reason }}</div>
+  </div>
+  {% empty %}
+  <div class="empty">No compliance rule fired for this system.</div>
+  {% endfor %}
+  <p class="small muted">Violation probability = sigmoid({{ report.model_info.rule_bias }} + sum of fired weights) = sigmoid({{ report.rule_logit|floatformat:2 }}) = {{ report.violation_probability|floatformat:4 }}</p>
+</div>
+
+<div class="card">
+  <h2>Summary</h2>
+  <p class="summary">{{ report.summary }}</p>
+  <p class="small muted">Source: {% if report.summary_source == "local" %}local text summary (no LLM call){% else %}{{ report.summary_source }} via LangGraph{% endif %}</p>
+</div>
